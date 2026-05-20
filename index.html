@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>분수 시각화 슬라이더</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --indigo-600: #4F46E5;
+    --indigo-700: #4338CA;
+    --indigo-100: #E0E7FF;
+    --amber-500: #F59E0B;
+    --amber-400: #FBBF24;
+    --emerald-500: #10B981;
+    --emerald-100: #D1FAE5;
+    --stone-900: #1C1917;
+    --stone-700: #44403C;
+    --stone-500: #78716C;
+    --stone-300: #D6D3D1;
+    --stone-200: #E7E5E4;
+    --stone-50: #FAFAF9;
+    --white: #FFFFFF;
+    --shadow: 0 2px 12px rgba(0,0,0,0.07);
+    --radius: 16px;
+  }
+
+  body {
+    font-family: 'Noto Sans KR', sans-serif;
+    background: var(--stone-50);
+    color: var(--stone-900);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* HEADER */
+  header {
+    background: var(--white);
+    border-bottom: 1.5px solid var(--stone-200);
+    height: 56px;
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 30;
+  }
+
+  .app-title {
+    font-family: 'Baloo 2', cursive;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--stone-900);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .title-icon {
+    width: 28px; height: 28px;
+  }
+
+  /* VIEW TABS */
+  .view-tabs {
+    display: flex;
+    gap: 4px;
+    background: var(--stone-50);
+    border: 1.5px solid var(--stone-200);
+    border-radius: 10px;
+    padding: 3px;
+  }
+
+  .view-tab {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 12px;
+    border: none;
+    background: transparent;
+    color: var(--stone-500);
+    font-family: 'Noto Sans KR', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: background 150ms ease, color 150ms ease;
+  }
+
+  .view-tab.active {
+    background: var(--indigo-600);
+    color: var(--white);
+  }
+
+  .view-tab svg { width: 15px; height: 15px; }
+
+  /* MAIN */
+  main {
+    flex: 1;
+    padding: 32px 20px;
+    max-width: 1100px;
+    margin: 0 auto;
+    width: 100%;
+  }
+
+  /* CONTROLS BAR */
+  .controls-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .compare-toggle-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .compare-label {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--stone-700);
+  }
+
+  /* Toggle switch */
+  .toggle {
+    position: relative;
+    width: 44px;
+    height: 24px;
+    cursor: pointer;
+  }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .toggle-slider {
+    position: absolute;
+    inset: 0;
+    background: var(--stone-300);
+    border-radius: 12px;
+    transition: background 200ms ease;
+  }
+  .toggle-slider::before {
+    content: '';
+    position: absolute;
+    width: 18px; height: 18px;
+    left: 3px; top: 3px;
+    background: white;
+    border-radius: 50%;
+    transition: transform 200ms ease;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+  }
+  .toggle input:checked + .toggle-slider { background: var(--indigo-600); }
+  .toggle input:checked + .toggle-slider::before { transform: translateX(20px); }
+  .toggle input:focus-visible + .toggle-slider { outline: 2px solid var(--indigo-600); outline-offset: 2px; }
+
+  /* CARDS LAYOUT */
+  .cards-wrap {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+
+  .cards-wrap.compare-active {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  @media (max-width: 768px) {
+    .cards-wrap.compare-active { grid-template-columns: 1fr; }
+  }
+
+  /* FRACTION CARD */
+  .fraction-card {
+    background: var(--white);
+    border: 1.5px solid var(--stone-200);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 28px 24px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .card-label {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--stone-500);
+  }
+
+  /* VISUALIZATION AREA */
+  .viz-area {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 200px;
+  }
+
+  .viz-area svg { overflow: visible; }
+
+  /* FRACTION DISPLAY */
+  .fraction-display-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .fraction-number {
+    font-family: 'Baloo 2', cursive;
+    font-size: 52px;
+    font-weight: 700;
+    color: var(--indigo-600);
+    line-height: 1;
+  }
+
+  .fraction-line {
+    width: 72px;
+    height: 3px;
+    background: var(--stone-300);
+    border-radius: 2px;
+    margin: 4px 0;
+  }
+
+  .decimal-display {
+    font-size: 16px;
+    font-weight: 400;
+    color: var(--stone-500);
+    margin-top: 2px;
+  }
+
+  /* SLIDERS */
+  .sliders-section {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .slider-row {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .slider-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .slider-label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--stone-500);
+  }
+
+  .slider-value-badge {
+    font-family: 'Baloo 2', cursive;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--indigo-600);
+    background: var(--indigo-100);
+    padding: 1px 10px;
+    border-radius: 20px;
+    min-width: 36px;
+    text-align: center;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 6px;
+    border-radius: 3px;
+    outline: none;
+    cursor: pointer;
+    background: var(--indigo-100);
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: var(--indigo-600);
+    cursor: pointer;
+    box-shadow: 0 1px 5px rgba(79,70,229,0.35);
+    transition: transform 100ms ease;
+  }
+
+  input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.15); }
+  input[type="range"]::-moz-range-thumb {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: var(--indigo-600);
+    cursor: pointer;
+    border: none;
+    box-shadow: 0 1px 5px rgba(79,70,229,0.35);
+  }
+
+  input[type="range"]:focus-visible { outline: 2px solid var(--indigo-600); outline-offset: 3px; border-radius: 3px; }
+
+  /* SIMPLIFY BUTTON */
+  .simplify-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    padding: 10px 16px;
+    background: var(--indigo-600);
+    color: white;
+    border: none;
+    border-radius: 10px;
+    font-family: 'Noto Sans KR', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 150ms ease, transform 120ms ease, opacity 150ms ease;
+  }
+
+  .simplify-btn:hover:not(:disabled) {
+    background: var(--indigo-700);
+    transform: translateY(-1px);
+  }
+
+  .simplify-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  .simplify-btn svg { width: 16px; height: 16px; }
+
+  /* COMPARE BANNER */
+  .compare-banner {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    background: linear-gradient(135deg, #EEF2FF, #E0E7FF);
+    border: 1.5px solid var(--indigo-100);
+    border-radius: 14px;
+    padding: 14px 24px;
+    margin-top: 8px;
+  }
+
+  .compare-banner.visible { display: flex; }
+
+  .compare-frac {
+    font-family: 'Baloo 2', cursive;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--stone-900);
+  }
+
+  .compare-symbol {
+    font-family: 'Baloo 2', cursive;
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--amber-500);
+    min-width: 24px;
+    text-align: center;
+  }
+
+  /* Second card styling */
+  .fraction-card.second .slider-value-badge { color: var(--emerald-500); background: var(--emerald-100); }
+  .fraction-card.second input[type="range"] { background: var(--emerald-100); }
+  .fraction-card.second input[type="range"]::-webkit-slider-thumb { background: var(--emerald-500); box-shadow: 0 1px 5px rgba(16,185,129,0.35); }
+  .fraction-card.second input[type="range"]::-moz-range-thumb { background: var(--emerald-500); }
+  .fraction-card.second .simplify-btn { background: var(--emerald-500); }
+  .fraction-card.second .simplify-btn:hover:not(:disabled) { background: #059669; }
+  .fraction-card.second .fraction-number { color: var(--emerald-500); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="app-title">
+    <svg class="title-icon" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <circle cx="14" cy="14" r="13" fill="#E0E7FF" stroke="#4F46E5" stroke-width="1.5"/>
+      <path d="M14 1 L14 14 L25.3 20.5" fill="#F59E0B" opacity="0.85"/>
+      <line x1="8" y1="14" x2="20" y2="14" stroke="#4F46E5" stroke-width="1.5"/>
+    </svg>
+    분수 시각화
+  </div>
+
+  <div class="view-tabs" role="group" aria-label="시각화 방식 선택">
+    <button class="view-tab active" data-testid="pie-tab" id="pie-tab-btn" aria-pressed="true" onclick="setViewMode('pie')">
+      <svg viewBox="0 0 15 15" fill="currentColor" aria-hidden="true"><circle cx="7.5" cy="7.5" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7.5 7.5 L7.5 1 A6.5 6.5 0 0 1 13.1 10.75 Z" fill="currentColor"/></svg>
+      파이
+    </button>
+    <button class="view-tab" data-testid="bar-tab" id="bar-tab-btn" aria-pressed="false" onclick="setViewMode('bar')">
+      <svg viewBox="0 0 15 15" fill="currentColor" aria-hidden="true"><rect x="0.5" y="4" width="4" height="7" rx="1"/><rect x="5.5" y="4" width="4" height="7" rx="1"/><rect x="10.5" y="4" width="4" height="7" rx="1" opacity="0.4"/></svg>
+      막대
+    </button>
+  </div>
+</header>
+
+<main>
+  <div class="controls-bar">
+    <div></div>
+    <div class="compare-toggle-wrap">
+      <span class="compare-label">비교 모드</span>
+      <label class="toggle" aria-label="비교 모드 켜기/끄기">
+        <input type="checkbox" id="compare-toggle" data-testid="compare-toggle" onchange="toggleCompare()">
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+  </div>
+
+  <div class="cards-wrap" id="cards-wrap">
+
+    <!-- FRACTION CARD 1 -->
+    <div class="fraction-card" id="card1">
+      <div class="card-label">첫 번째 분수</div>
+
+      <div class="viz-area" id="viz-area-1" aria-label="분수 시각화" role="img">
+        <!-- SVG injected by JS -->
+      </div>
+
+      <div class="fraction-display-wrap">
+        <div class="fraction-number" id="numerator-display-1">1</div>
+        <div class="fraction-line"></div>
+        <div class="fraction-number" id="denominator-display-1">2</div>
+        <div class="decimal-display" data-testid="decimal-display" id="decimal-display-1">= 0.500</div>
+        <!-- hidden element for test to read combined fraction -->
+        <span style="display:none" data-testid="fraction-display" id="fraction-display-1">1/2</span>
+      </div>
+
+      <div class="sliders-section">
+        <div class="slider-row">
+          <div class="slider-header">
+            <span class="slider-label">분모 (나누는 수)</span>
+            <span class="slider-value-badge" id="denom-badge-1">2</span>
+          </div>
+          <input type="range" min="2" max="12" value="2"
+            data-testid="denominator-slider" id="denominator-slider"
+            aria-label="분모 슬라이더" aria-valuemin="2" aria-valuemax="12" aria-valuenow="2"
+            oninput="onDenomChange(1, this.value)">
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-header">
+            <span class="slider-label">분자 (색칠할 수)</span>
+            <span class="slider-value-badge" id="numer-badge-1">1</span>
+          </div>
+          <input type="range" min="0" max="2" value="1"
+            data-testid="numerator-slider" id="numerator-slider"
+            aria-label="분자 슬라이더" aria-valuemin="0" aria-valuemax="2" aria-valuenow="1"
+            oninput="onNumerChange(1, this.value)">
+        </div>
+      </div>
+
+      <button class="simplify-btn" data-testid="simplify-btn" id="simplify-btn-1"
+        aria-label="약분 버튼 — 분수를 간단하게 만들기" onclick="simplify(1)">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M3 8h10M8 3l5 5-5 5"/>
+        </svg>
+        약분 (간단하게)
+      </button>
+    </div>
+
+    <!-- FRACTION CARD 2 (compare mode) -->
+    <div class="fraction-card second" id="card2" style="display:none">
+      <div class="card-label">두 번째 분수</div>
+
+      <div class="viz-area" id="viz-area-2" aria-label="두 번째 분수 시각화" role="img">
+      </div>
+
+      <div class="fraction-display-wrap">
+        <div class="fraction-number" id="numerator-display-2">1</div>
+        <div class="fraction-line"></div>
+        <div class="fraction-number" id="denominator-display-2">3</div>
+        <div class="decimal-display" id="decimal-display-2">= 0.333</div>
+        <span style="display:none" id="fraction-display-2">1/3</span>
+      </div>
+
+      <div class="sliders-section">
+        <div class="slider-row">
+          <div class="slider-header">
+            <span class="slider-label">분모 (나누는 수)</span>
+            <span class="slider-value-badge" id="denom-badge-2">3</span>
+          </div>
+          <input type="range" min="2" max="12" value="3"
+            data-testid="denominator-slider-2" id="denominator-slider-2"
+            aria-label="두 번째 분모 슬라이더" aria-valuemin="2" aria-valuemax="12" aria-valuenow="3"
+            oninput="onDenomChange(2, this.value)">
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-header">
+            <span class="slider-label">분자 (색칠할 수)</span>
+            <span class="slider-value-badge" id="numer-badge-2">1</span>
+          </div>
+          <input type="range" min="0" max="3" value="1"
+            data-testid="numerator-slider-2" id="numerator-slider-2"
+            aria-label="두 번째 분자 슬라이더" aria-valuemin="0" aria-valuemax="3" aria-valuenow="1"
+            oninput="onNumerChange(2, this.value)">
+        </div>
+      </div>
+
+      <button class="simplify-btn" id="simplify-btn-2"
+        aria-label="약분 버튼" onclick="simplify(2)">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M3 8h10M8 3l5 5-5 5"/>
+        </svg>
+        약분 (간단하게)
+      </button>
+    </div>
+  </div>
+
+  <!-- COMPARE BANNER -->
+  <div class="compare-banner" id="compare-banner">
+    <span class="compare-frac" id="banner-frac1">1/2</span>
+    <span class="compare-symbol" data-testid="compare-result" id="compare-result">&gt;</span>
+    <span class="compare-frac" id="banner-frac2">1/3</span>
+  </div>
+</main>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────
+const state = {
+  fractions: [
+    { n: 1, d: 2 },
+    { n: 1, d: 3 }
+  ],
+  viewMode: 'pie',   // 'pie' | 'bar'
+  compareMode: false
+};
+
+// ── Math utils ─────────────────────────────────────────────────────────
+function gcd(a, b) { return b === 0 ? a : gcd(b, a % b); }
+
+function isSimplified(n, d) {
+  if (n === 0) return true;
+  return gcd(n, d) === 1;
+}
+
+function simplifyFrac(n, d) {
+  if (n === 0) return { n: 0, d };
+  const g = gcd(n, d);
+  return { n: n / g, d: d / g };
+}
+
+// ── SVG generators ─────────────────────────────────────────────────────
+function buildPieSVG(n, d, colors) {
+  const cx = 90, cy = 90, r = 80;
+  const total = d;
+  const sliceAngle = (2 * Math.PI) / total;
+
+  let paths = '';
+  for (let i = 0; i < total; i++) {
+    const startAngle = i * sliceAngle - Math.PI / 2;
+    const endAngle = startAngle + sliceAngle;
+    const x1 = cx + r * Math.cos(startAngle);
+    const y1 = cy + r * Math.sin(startAngle);
+    const x2 = cx + r * Math.cos(endAngle);
+    const y2 = cy + r * Math.sin(endAngle);
+    const largeArc = sliceAngle > Math.PI ? 1 : 0;
+    const fill = i < n ? colors.fill : colors.empty;
+    paths += `<path d="M ${cx},${cy} L ${x1.toFixed(2)},${y1.toFixed(2)} A ${r},${r} 0 ${largeArc},1 ${x2.toFixed(2)},${y2.toFixed(2)} Z" fill="${fill}" stroke="white" stroke-width="2.5"/>`;
+  }
+
+  // Center text
+  const label = d === 1 ? `${n}` : '';
+
+  return `<svg data-testid="pie-chart" viewBox="0 0 180 180" width="180" height="180" role="img" aria-label="파이차트: ${n}/${d}">
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="${colors.empty}"/>
+    ${paths}
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="white" stroke-width="2"/>
+  </svg>`;
+}
+
+function buildBarSVG(n, d, colors) {
+  const W = 320, H = 64;
+  const gap = 3;
+  const cellW = (W - gap * (d - 1)) / d;
+  let rects = '';
+  for (let i = 0; i < d; i++) {
+    const x = i * (cellW + gap);
+    const fill = i < n ? colors.fill : colors.empty;
+    rects += `<rect x="${x.toFixed(2)}" y="0" width="${cellW.toFixed(2)}" height="${H}" fill="${fill}" rx="5"/>`;
+  }
+  return `<svg data-testid="bar-chart" viewBox="0 0 ${W} ${H}" width="100%" style="max-width:320px" role="img" aria-label="막대 모델: ${n}/${d}">
+    ${rects}
+  </svg>`;
+}
+
+const PIE_COLORS_1 = { fill: '#F59E0B', empty: '#E0E7FF' };
+const PIE_COLORS_2 = { fill: '#10B981', empty: '#D1FAE5' };
+
+// ── Render ─────────────────────────────────────────────────────────────
+function renderCard(idx) {
+  const { n, d } = state.fractions[idx - 1];
+  const colors = idx === 1 ? PIE_COLORS_1 : PIE_COLORS_2;
+
+  // Visualization
+  const vizEl = document.getElementById(`viz-area-${idx}`);
+  if (state.viewMode === 'pie') {
+    vizEl.innerHTML = buildPieSVG(n, d, colors);
+  } else {
+    vizEl.innerHTML = buildBarSVG(n, d, colors);
+  }
+
+  // Fraction display
+  document.getElementById(`numerator-display-${idx}`).textContent = n;
+  document.getElementById(`denominator-display-${idx}`).textContent = d;
+  const dec = d === 0 ? '—' : (n / d).toFixed(3);
+  document.getElementById(`decimal-display-${idx}`).textContent = `= ${dec}`;
+  document.getElementById(`fraction-display-${idx}`).textContent = `${n}/${d}`;
+
+  // Badges
+  document.getElementById(`denom-badge-${idx}`).textContent = d;
+  document.getElementById(`numer-badge-${idx}`).textContent = n;
+
+  // Sliders
+  const denomSlider = document.getElementById(`denominator-slider${idx === 1 ? '' : '-2'}`);
+  const numerSlider = document.getElementById(`numerator-slider${idx === 1 ? '' : '-2'}`);
+  denomSlider.value = d;
+  denomSlider.setAttribute('aria-valuenow', d);
+  numerSlider.max = d;
+  numerSlider.value = n;
+  numerSlider.setAttribute('aria-valuenow', n);
+  numerSlider.setAttribute('aria-valuemax', d);
+
+  // Update track fill via CSS custom property
+  const denomPct = ((d - 2) / (12 - 2)) * 100;
+  const numerPct = d > 0 ? (n / d) * 100 : 0;
+  denomSlider.style.background = `linear-gradient(to right, var(--indigo-600) ${denomPct}%, var(--indigo-100) ${denomPct}%)`;
+  numerSlider.style.background = `linear-gradient(to right, ${idx === 1 ? 'var(--indigo-600)' : 'var(--emerald-500)'} ${numerPct}%, ${idx === 1 ? 'var(--indigo-100)' : 'var(--emerald-100)'} ${numerPct}%)`;
+
+  // Simplify button
+  const btn = document.getElementById(`simplify-btn-${idx}`);
+  const already = isSimplified(n, d);
+  btn.disabled = already;
+  btn.setAttribute('aria-disabled', already);
+
+  // Compare banner
+  if (state.compareMode) updateCompareBanner();
+}
+
+function updateCompareBanner() {
+  const f1 = state.fractions[0];
+  const f2 = state.fractions[1];
+  const val1 = f1.n / f1.d;
+  const val2 = f2.n / f2.d;
+  let sym = '=';
+  if (val1 > val2) sym = '>';
+  else if (val1 < val2) sym = '<';
+
+  document.getElementById('compare-result').textContent = sym;
+  document.getElementById('banner-frac1').textContent = `${f1.n}/${f1.d}`;
+  document.getElementById('banner-frac2').textContent = `${f2.n}/${f2.d}`;
+}
+
+// ── Event handlers ─────────────────────────────────────────────────────
+function onDenomChange(idx, val) {
+  const d = parseInt(val);
+  const f = state.fractions[idx - 1];
+  f.d = d;
+  if (f.n > d) f.n = d;
+  renderCard(idx);
+  saveToStorage();
+}
+
+function onNumerChange(idx, val) {
+  state.fractions[idx - 1].n = parseInt(val);
+  renderCard(idx);
+  saveToStorage();
+}
+
+function simplify(idx) {
+  const f = state.fractions[idx - 1];
+  const result = simplifyFrac(f.n, f.d);
+  f.n = result.n;
+  f.d = result.d;
+  renderCard(idx);
+  saveToStorage();
+}
+
+function setViewMode(mode) {
+  state.viewMode = mode;
+  document.getElementById('pie-tab-btn').classList.toggle('active', mode === 'pie');
+  document.getElementById('bar-tab-btn').classList.toggle('active', mode === 'bar');
+  document.getElementById('pie-tab-btn').setAttribute('aria-pressed', mode === 'pie');
+  document.getElementById('bar-tab-btn').setAttribute('aria-pressed', mode === 'bar');
+  renderCard(1);
+  if (state.compareMode) renderCard(2);
+  saveToStorage();
+}
+
+function toggleCompare() {
+  state.compareMode = document.getElementById('compare-toggle').checked;
+  const card2 = document.getElementById('card2');
+  const wrap = document.getElementById('cards-wrap');
+  const banner = document.getElementById('compare-banner');
+
+  if (state.compareMode) {
+    card2.style.display = '';
+    wrap.classList.add('compare-active');
+    banner.classList.add('visible');
+    renderCard(2);
+  } else {
+    card2.style.display = 'none';
+    wrap.classList.remove('compare-active');
+    banner.classList.remove('visible');
+  }
+  renderCard(1);
+  saveToStorage();
+}
+
+// ── localStorage ───────────────────────────────────────────────────────
+function saveToStorage() {
+  try {
+    localStorage.setItem('fraction-slider-state', JSON.stringify({
+      fractions: state.fractions,
+      viewMode: state.viewMode
+    }));
+  } catch (_) {}
+}
+
+function loadFromStorage() {
+  try {
+    const raw = localStorage.getItem('fraction-slider-state');
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    if (saved.fractions && Array.isArray(saved.fractions)) {
+      saved.fractions.forEach((f, i) => {
+        if (f && typeof f.n === 'number' && typeof f.d === 'number') {
+          state.fractions[i] = {
+            n: Math.max(0, Math.min(f.n, f.d)),
+            d: Math.max(2, Math.min(f.d, 12))
+          };
+        }
+      });
+    }
+    if (saved.viewMode === 'bar' || saved.viewMode === 'pie') {
+      state.viewMode = saved.viewMode;
+    }
+  } catch (_) {}
+}
+
+// ── Init ───────────────────────────────────────────────────────────────
+function init() {
+  loadFromStorage();
+  setViewMode(state.viewMode);
+  renderCard(1);
+}
+
+init();
+</script>
+</body>
+</html>
